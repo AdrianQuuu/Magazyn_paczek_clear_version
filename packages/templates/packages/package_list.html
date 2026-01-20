@@ -1,0 +1,282 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magazyn Paczek - Lista Paczek</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="max-w-7xl mx-auto p-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-8">Magazyn Paczek - v2</h1>
+        
+        <!-- Action Buttons -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <div class="flex flex-wrap gap-4 mb-6">
+                <button onclick="utilizeSelected()" class="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+                    Utylizacja
+                </button>
+                <button onclick="changeStatus()" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                    Zmień Status
+                </button>
+                <select id="statusSelect" class="px-4 py-2 border rounded-lg">
+                    <option value="">-- Wybierz status --</option>
+                    <option value="składowana">Składowana</option>
+                    <option value="wyjaśniona">Wyjaśniona</option>
+                    <option value="odesłana">Odesłana</option>
+                </select>
+            </div>
+            
+            <!-- Advanced Filters -->
+            <div class="grid grid-cols-5 gap-4 mb-4">
+                <!-- Column Select -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Kolumna</label>
+                    <select id="filterColumn" class="w-full px-4 py-2 border rounded-lg">
+                        <option value="">-- Wszystkie --</option>
+                        <option value="tracking_number">Numer Paczki</option>
+                        <option value="courier">Kurier</option>
+                        <option value="status">Status</option>
+                        <option value="rampa">Rampa</option>
+                        <option value="location">Lokacja</option>
+                    </select>
+                </div>
+                
+                <!-- Operator Select -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Warunek</label>
+                    <select id="filterOperator" class="w-full px-4 py-2 border rounded-lg">
+                        <option value="contains">Zawiera</option>
+                        <option value="equals">Równa się</option>
+                    </select>
+                </div>
+                
+                <!-- Text Input -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Wartość</label>
+                    <input type="text" id="filterValue" placeholder="Wpisz szukany tekst..." 
+                           class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                
+                <!-- Search Button -->
+                <div class="flex items-end">
+                    <button onclick="applyFilters()" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        Szukaj
+                    </button>
+                </div>
+                
+                <!-- Clear Button -->
+                <div class="flex items-end">
+                    <button onclick="clearFilters()" class="w-full px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400">
+                        Wyczyść filtry
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Quick Search -->
+            <input type="text" id="searchInput" placeholder="Szukaj szybko po numerze paczki..." 
+                   class="w-full px-4 py-2 border rounded-lg" 
+                   onkeyup="applyFilters()">
+        </div>
+        
+        <!-- Table -->
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="w-full" id="packagesTable">
+                <thead class="bg-gray-100 border-b">
+                    <tr>
+                        <th class="px-6 py-3 text-left"><input type="checkbox" id="selectAll" onchange="selectAllRows(this)"></th>
+                        <th class="px-6 py-3 text-left">ID</th>
+                        <th class="px-6 py-3 text-left">Numer Paczki</th>
+                        <th class="px-6 py-3 text-left">Kurier</th>
+                        <th class="px-6 py-3 text-left">Status</th>
+                        <th class="px-6 py-3 text-left">Rampa</th>
+                        <th class="px-6 py-3 text-left">Locja</th>
+                        <th class="px-6 py-3 text-left">Data Utworzenia</th>
+                        <th class="px-6 py-3 text-left">Dni w Magazynie</th>
+                        <th class="px-6 py-3 text-left">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for package in packages %}
+                    <tr class="border-b hover:bg-gray-50" data-tracking="{{ package.tracking_number }}">
+                        <td class="px-6 py-3">
+                            <input type="checkbox" class="package-checkbox" value="{{ package.id }}">
+                        </td>
+                        <td class="px-6 py-3">{{ package.id }}</td>
+                        <td class="px-6 py-3 font-semibold">{{ package.tracking_number }}</td>
+                        <td class="px-6 py-3">{{ package.courier }}</td>
+                        <td class="px-6 py-3">
+                            <span class="px-3 py-1 rounded-full text-sm font-medium
+                                {% if package.status == 'składowana' %}bg-yellow-100 text-yellow-800
+                                {% elif package.status == 'wyjaśniona' %}bg-blue-100 text-blue-800
+                                {% else %}bg-green-100 text-green-800{% endif %}">
+                                {{ package.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-3">{{ package.rampa|default:"--" }}</td>
+                        <td class="px-6 py-3">{{ package.location.name|default:"--" }}</td>
+                        <td class="px-6 py-3 text-sm">{{ package.created_at|date:"Y-m-d H:i" }}</td>
+                        <td class="px-6 py-3">{{ package.days_in_storage }}</td>
+                        <td class="px-6 py-3 text-sm">
+                            <a href="/api/packages/{{ package.id }}/utilize/" class="text-blue-600 hover:underline">
+                                PDF
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        function selectAllRows(checkbox) {
+            document.querySelectorAll('.package-checkbox').forEach(cb => {
+                cb.checked = checkbox.checked;
+            });
+        }
+
+        function getSelectedPackages() {
+            const selected = [];
+            document.querySelectorAll('.package-checkbox:checked').forEach(cb => {
+                selected.push(parseInt(cb.value));
+            });
+            return selected;
+        }
+
+        function utilizeSelected() {
+            const package_ids = getSelectedPackages();
+            if (!package_ids.length) {
+                alert('Wybierz paczkę!');
+                return;
+            }
+            
+            fetch('/api/packages/batch-utilize/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ package_ids })
+            })
+            .then(r => r.json())
+            .then(data => {
+                alert(data.message);
+                location.reload();
+            })
+            .catch(e => alert('Błąd: ' + e));
+        }
+
+        function changeStatus() {
+            const status = document.getElementById('statusSelect').value;
+            if (!status) {
+                alert('Wybierz status!');
+                return;
+            }
+            
+            const package_ids = getSelectedPackages();
+            if (!package_ids.length) {
+                alert('Wybierz paczkę!');
+                return;
+            }
+            
+            fetch('/api/packages/batch-change-status/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ package_ids, status })
+            })
+            .then(r => r.json())
+            .then(data => {
+                alert(data.message);
+                location.reload();
+            })
+            .catch(e => alert('Błąd: ' + e));
+        }
+
+        function filterTable() {
+            const input = document.getElementById('searchInput').value.toUpperCase();
+            const table = document.getElementById('packagesTable');
+            const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+            
+            rows.forEach(row => {
+                const tracking = row.getAttribute('data-tracking');
+                row.style.display = tracking.includes(input) ? '' : 'none';
+            });
+        }
+
+        function applyFilters() {
+            const column = document.getElementById('filterColumn').value;
+            const operator = document.getElementById('filterOperator').value;
+            const filterValue = document.getElementById('filterValue').value.toUpperCase();
+            const quickSearch = document.getElementById('searchInput').value.toUpperCase();
+            const table = document.getElementById('packagesTable');
+            const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+
+            rows.forEach(row => {
+                // Quick search filter (always applies)
+                let quickMatch = !quickSearch || row.getAttribute('data-tracking').includes(quickSearch);
+
+                // Advanced filter
+                let advancedMatch = true;
+                if (column) {
+                    advancedMatch = matchesFilter(row, column, operator, filterValue);
+                }
+
+                row.style.display = (quickMatch && advancedMatch) ? '' : 'none';
+            });
+        }
+
+        function matchesFilter(row, column, operator, value) {
+            let cellValue = '';
+
+            switch(column) {
+                case 'tracking_number':
+                    cellValue = row.querySelector('td:nth-child(3)').textContent.toUpperCase();
+                    break;
+                case 'courier':
+                    cellValue = row.querySelector('td:nth-child(4)').textContent.toUpperCase();
+                    break;
+                case 'status':
+                    cellValue = row.querySelector('td:nth-child(5)').textContent.toUpperCase();
+                    break;
+                case 'rampa':
+                    cellValue = row.querySelector('td:nth-child(6)').textContent.toUpperCase();
+                    break;
+                case 'location':
+                    cellValue = row.querySelector('td:nth-child(7)').textContent.toUpperCase();
+                    break;
+            }
+
+            if (operator === 'contains') {
+                return cellValue.includes(value);
+            } else if (operator === 'equals') {
+                return cellValue.trim() === value.trim();
+            }
+            return true;
+        }
+
+        function clearFilters() {
+            document.getElementById('filterColumn').value = '';
+            document.getElementById('filterOperator').value = 'contains';
+            document.getElementById('filterValue').value = '';
+            document.getElementById('searchInput').value = '';
+            
+            const table = document.getElementById('packagesTable');
+            const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+            rows.forEach(row => {
+                row.style.display = '';
+            });
+        }
+    </script>
+</body>
+</html>
